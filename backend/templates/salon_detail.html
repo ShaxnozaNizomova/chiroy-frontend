@@ -1,0 +1,82 @@
+{% extends 'base.html' %}
+{% block title %}{{ salon.name }} | Chiroy.uz{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow">Salon detail</span>
+      <h1>{{ salon.name }}</h1>
+      <p>{{ salon.address }}</p>
+      <p>{{ salon.description }}</p>
+      <div class="button-row">
+        <a class="btn btn-primary" href="{% url 'master_list' %}">Browse masters</a>
+      </div>
+    </div>
+    <div class="hero-panel">
+      <div class="salon-cover" style="margin-bottom: 18px;">
+        {% with hero_photo=photos.first %}
+          {% if hero_photo %}
+            <img src="{{ hero_photo.image_url }}" alt="{{ salon.name }}">
+          {% endif %}
+        {% endwith %}
+      </div>
+      <h3>Services</h3>
+      <div class="stack" style="margin-top: 16px;">
+        {% for service in services %}
+          <div class="info-card">
+            <strong>{{ service.name }}</strong>
+            <div class="muted">{{ service.duration_minutes }} min</div>
+            <div class="chip" style="margin-top: 10px;">${{ service.price }}</div>
+          </div>
+        {% empty %}
+          <div class="info-card">No services listed for this salon.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <div>
+      <h2>Masters in this salon</h2>
+    </div>
+  </div>
+  <div class="grid masters">
+    {% for master in masters %}
+      <article class="master-card">
+        <div class="badge-row">
+          <span class="rating-pill">★ {{ master.rating_avg }}</span>
+          <span class="chip">{{ master.specialty }}</span>
+        </div>
+        <h3 style="margin-top: 12px;">{{ master.user.name }}</h3>
+        <p>{{ master.bio|truncatechars:150 }}</p>
+        <div class="button-row">
+          <a class="btn btn-secondary" href="{% url 'master_detail' master.pk %}">Profile</a>
+          <a class="btn btn-primary" href="{% url 'booking_create' master.pk %}">Book</a>
+        </div>
+      </article>
+    {% empty %}
+      <div class="info-card">No masters assigned to this salon yet.</div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2>Salon photos</h2>
+  </div>
+  <div class="grid photos">
+    {% for photo in photos %}
+      <article class="photo-card">
+        <div class="photo-frame">
+          <img src="{{ photo.image_url }}" alt="{{ photo.caption|default:salon.name }}">
+        </div>
+        {% if photo.caption %}<p>{{ photo.caption }}</p>{% endif %}
+      </article>
+    {% empty %}
+      <div class="info-card">No salon photos uploaded yet.</div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,108 @@
+{% extends 'base.html' %}
+{% block title %}Chiroy.uz | Home{% endblock %}
+{% block content %}
+<section class="hero">
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow">Beauty booking made simple</span>
+      <h1>Find your favorite salon and book the perfect master in one place.</h1>
+      <p>Browse salons, explore masters, compare services, and book appointments with a soft, elegant interface designed for a university final project that feels real.</p>
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="{% url 'salon_list' %}">Explore salons</a>
+        <a class="btn btn-secondary" href="{% url 'master_list' %}">Meet the masters</a>
+      </div>
+    </div>
+    <div class="hero-panel">
+      <h3>Quick stats</h3>
+      <div class="grid stats" style="margin-top: 16px;">
+        <div class="stat-card"><div class="stats-number">{{ salons.count }}</div><div class="muted">Salons listed</div></div>
+        <div class="stat-card"><div class="stats-number">{{ featured_masters|length }}</div><div class="muted">Top masters</div></div>
+        <div class="stat-card"><div class="stats-number">{{ available_services|length }}</div><div class="muted">Services</div></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card search-card">
+    <form method="get" class="search-grid">
+      <input type="text" name="q" value="{{ query }}" placeholder="Search salons, masters, or services">
+      <select name="service">
+        <option value="">Filter by service name</option>
+        {% for service in available_services %}
+          <option value="{{ service }}" {% if service_filter == service %}selected{% endif %}>{{ service }}</option>
+        {% endfor %}
+      </select>
+      <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <div>
+      <h2>Salons</h2>
+      <p>Browse the most beautiful spaces in the city.</p>
+    </div>
+    <a class="btn btn-soft" href="{% url 'salon_list' %}">View all salons</a>
+  </div>
+  <div class="grid salons">
+    {% for salon in salons %}
+      <article class="salon-card">
+        <div class="salon-cover">
+          {% with salon_photos=salon.photos %}
+            {% if salon_photos %}
+              <img src="{{ salon_photos.0.image_url }}" alt="{{ salon.name }}" loading="lazy" style="object-fit: cover;">
+            {% else %}
+              <img src="https://images.unsplash.com/photo-1600948836101-f9ffda59d250?auto=format&amp;fit=crop&amp;w=1200&amp;q=80" alt="{{ salon.name }}" loading="lazy" style="object-fit: cover;">
+            {% endif %}
+          {% endwith %}
+        </div>
+        <span class="chip">{{ salon.services.count }} services</span>
+        <h3 style="margin-top: 12px;">{{ salon.name }}</h3>
+        <p>{{ salon.address }}</p>
+        <p>{{ salon.description|truncatechars:110 }}</p>
+        <div class="button-row">
+          <a class="btn btn-primary" href="{% url 'salon_detail' salon.pk %}">Open salon</a>
+        </div>
+      </article>
+    {% empty %}
+      <div class="info-card">No salons found.</div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <div>
+      <h2>Featured masters</h2>
+      <p>Top-rated professionals with polished portfolios.</p>
+    </div>
+  </div>
+  <div class="grid masters">
+    {% for master in featured_masters %}
+      <article class="master-card">
+        <div class="master-cover">
+          {% with master_photos=master.photos %}
+            {% if master_photos %}
+              <img src="{{ master_photos.0.image_url }}" alt="{{ master.user.name }}" loading="lazy" style="object-fit: cover;">
+            {% else %}
+              <img src="https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&amp;fit=crop&amp;w=800&amp;q=80" alt="{{ master.user.name }}" loading="lazy" style="object-fit: cover;">
+            {% endif %}
+          {% endwith %}
+        </div>
+        <div class="badge-row">
+          <span class="rating-pill">★ {{ master.rating_avg }}</span>
+          <span class="chip">{{ master.salon.name }}</span>
+        </div>
+        <h3 style="margin-top: 12px;">{{ master.user.name }}</h3>
+        <p>{{ master.specialty }}</p>
+        <div class="button-row">
+          <a class="btn btn-secondary" href="{% url 'master_detail' master.pk %}">View profile</a>
+          <a class="btn btn-primary" href="{% url 'booking_create' master.pk %}">Book now</a>
+        </div>
+      </article>
+    {% empty %}
+      <div class="info-card">No masters yet.</div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

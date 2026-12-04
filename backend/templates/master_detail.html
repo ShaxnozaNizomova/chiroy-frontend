@@ -1,0 +1,81 @@
+{% extends 'base.html' %}
+{% block title %}{{ master.user.name }} | Chiroy.uz{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="hero-grid">
+    <div class="hero-copy">
+      <span class="eyebrow">Master profile</span>
+      <h1>{{ master.user.name }}</h1>
+      <p>{{ master.specialty }}</p>
+      <p>{{ master.bio }}</p>
+      <div class="badge-row">
+        <span class="rating-pill">★ {{ master.rating_avg }}</span>
+        <span class="chip">{{ master.salon.name }}</span>
+        <span class="chip">{{ reviews|length }} reviews</span>
+      </div>
+      <div class="button-row" style="margin-top: 18px;">
+        <a class="btn btn-primary" href="{% url 'booking_create' master.pk %}">Book this master</a>
+        <a class="btn btn-secondary" href="{% url 'salon_detail' master.salon.pk %}">View salon</a>
+      </div>
+    </div>
+    <div class="hero-panel">
+      <div class="master-cover" style="margin-bottom: 18px;">
+        {% with hero_photo=photos.first %}
+          {% if hero_photo %}
+            <img src="{{ hero_photo.image_url }}" alt="{{ master.user.name }}">
+          {% endif %}
+        {% endwith %}
+      </div>
+      <h3>Services offered</h3>
+      <div class="stack" style="margin-top: 16px;">
+        {% for service in services %}
+          <div class="info-card">
+            <strong>{{ service.name }}</strong>
+            <div class="muted">{{ service.duration_minutes }} min</div>
+            <div class="chip" style="margin-top: 10px;">${{ service.price }}</div>
+          </div>
+        {% empty %}
+          <div class="info-card">No services found.</div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2>Portfolio</h2>
+  </div>
+  <div class="grid photos">
+    {% for photo in photos %}
+      <article class="photo-card">
+        <div class="photo-frame">
+          <img src="{{ photo.image_url }}" alt="{{ photo.caption|default:master.user.name }}">
+        </div>
+        {% if photo.caption %}<p>{{ photo.caption }}</p>{% endif %}
+      </article>
+    {% empty %}
+      <div class="info-card">No portfolio photos uploaded yet.</div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section">
+  <div class="section-head">
+    <h2>Reviews</h2>
+  </div>
+  <div class="stack">
+    {% for review in reviews %}
+      <article class="review-card">
+        <div class="badge-row">
+          <span class="rating-pill">★ {{ review.rating }}</span>
+          <span class="chip">{{ review.booking.client.name }}</span>
+        </div>
+        <p style="margin-top: 12px;">{{ review.comment }}</p>
+      </article>
+    {% empty %}
+      <div class="info-card">No reviews yet.</div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

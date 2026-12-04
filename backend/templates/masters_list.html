@@ -1,0 +1,35 @@
+{% extends 'base.html' %}
+{% block title %}Chiroy.uz | Masters{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">Masters</span>
+      <h2>Meet the team</h2>
+    </div>
+    <form method="get" class="toolbar" style="width:min(100%, 520px);">
+      <input type="text" name="q" value="{{ request.GET.q }}" placeholder="Search by name, specialty, or salon">
+      <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+  </div>
+  <div class="grid masters">
+    {% for master in masters %}
+      <article class="master-card">
+        <div class="badge-row">
+          <span class="rating-pill">★ {{ master.rating_avg }}</span>
+          <span class="chip">{{ master.salon.name }}</span>
+        </div>
+        <h3 style="margin-top: 12px;">{{ master.user.name }}</h3>
+        <p>{{ master.specialty }}</p>
+        <p>{{ master.bio|truncatechars:140 }}</p>
+        <div class="button-row">
+          <a class="btn btn-secondary" href="{% url 'master_detail' master.pk %}">Profile</a>
+          <a class="btn btn-primary" href="{% url 'booking_create' master.pk %}">Book</a>
+        </div>
+      </article>
+    {% empty %}
+      <div class="info-card">No masters available.</div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+{% block title %}Chiroy.uz | Salons{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="section-head">
+    <div>
+      <span class="eyebrow">All salons</span>
+      <h2>Choose a salon</h2>
+    </div>
+    <form method="get" class="toolbar" style="width:min(100%, 520px);">
+      <input type="text" name="q" value="{{ request.GET.q }}" placeholder="Search by name, address, or service">
+      <button class="btn btn-primary" type="submit">Search</button>
+    </form>
+  </div>
+  <div class="grid salons">
+    {% for salon in salons %}
+      <article class="salon-card">
+        <div class="salon-cover">
+          {% with salon_photos=salon.photos %}
+            {% if salon_photos %}
+              <img src="{{ salon_photos.0.image_url }}" alt="{{ salon.name }}" loading="lazy" style="object-fit: cover;">
+            {% else %}
+              <img src="https://images.unsplash.com/photo-1600948836101-f9ffda59d250?auto=format&amp;fit=crop&amp;w=1200&amp;q=80" alt="{{ salon.name }}" loading="lazy" style="object-fit: cover;">
+            {% endif %}
+          {% endwith %}
+        </div>
+        <h3>{{ salon.name }}</h3>
+        <p>{{ salon.address }}</p>
+        <p>{{ salon.description|truncatechars:130 }}</p>
+        <div class="badge-row">
+          <span class="chip">{{ salon.services.count }} services</span>
+          <span class="chip">{{ salon.masters.count }} masters</span>
+        </div>
+        <div class="button-row" style="margin-top: 16px;">
+          <a class="btn btn-secondary" href="{% url 'salon_detail' salon.pk %}">View salon</a>
+        </div>
+      </article>
+    {% empty %}
+      <div class="info-card">No salons available.</div>
+    {% endfor %}
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,115 @@
+{% extends 'base.html' %}
+{% block title %}Register | Chiroy.uz{% endblock %}
+{% block content %}
+<section class="section">
+  <div class="form-card">
+    <span class="eyebrow">Join Chiroy.uz</span>
+    <h2 style="margin-top: 12px;">Create your account</h2>
+    <form method="post" enctype="multipart/form-data" class="stack" style="margin-top: 20px;">
+      {% csrf_token %}
+      <div class="form-grid">
+        <div class="field-group">
+          <label for="{{ form.name.id_for_label }}">{{ form.name.label }}</label>
+          {{ form.name }}
+          {% if form.name.errors %}<div class="small" style="color:#b2384f;">{{ form.name.errors|striptags }}</div>{% endif %}
+        </div>
+        <div class="field-group">
+          <label for="{{ form.email.id_for_label }}">{{ form.email.label }}</label>
+          {{ form.email }}
+          {% if form.email.errors %}<div class="small" style="color:#b2384f;">{{ form.email.errors|striptags }}</div>{% endif %}
+        </div>
+        <div class="field-group full">
+          <label for="{{ form.role.id_for_label }}">{{ form.role.label }}</label>
+          {{ form.role }}
+          {% if form.role.errors %}<div class="small" style="color:#b2384f;">{{ form.role.errors|striptags }}</div>{% endif %}
+        </div>
+        <div class="field-group">
+          <label for="{{ form.password1.id_for_label }}">{{ form.password1.label }}</label>
+          {{ form.password1 }}
+          {% if form.password1.errors %}<div class="small" style="color:#b2384f;">{{ form.password1.errors|striptags }}</div>{% endif %}
+        </div>
+        <div class="field-group">
+          <label for="{{ form.password2.id_for_label }}">{{ form.password2.label }}</label>
+          {{ form.password2 }}
+          {% if form.password2.errors %}<div class="small" style="color:#b2384f;">{{ form.password2.errors|striptags }}</div>{% endif %}
+        </div>
+      </div>
+
+      <div class="role-panel" data-role-panel="salon_owner">
+        <h3 style="font-size: 1.25rem; margin-bottom: 8px;">Salon owner details</h3>
+        <div class="form-grid">
+          <div class="field-group">
+            <label for="{{ form.salon_name.id_for_label }}">Salon name</label>
+            {{ form.salon_name }}
+            {% if form.salon_name.errors %}<div class="small" style="color:#b2384f;">{{ form.salon_name.errors|striptags }}</div>{% endif %}
+          </div>
+          <div class="field-group">
+            <label for="{{ form.salon_address.id_for_label }}">Address</label>
+            {{ form.salon_address }}
+            {% if form.salon_address.errors %}<div class="small" style="color:#b2384f;">{{ form.salon_address.errors|striptags }}</div>{% endif %}
+          </div>
+          <div class="field-group full">
+            <label for="{{ form.salon_description.id_for_label }}">Description</label>
+            {{ form.salon_description }}
+            {% if form.salon_description.errors %}<div class="small" style="color:#b2384f;">{{ form.salon_description.errors|striptags }}</div>{% endif %}
+          </div>
+          <div class="field-group full">
+            <label for="{{ form.salon_photos.id_for_label }}">Salon photos</label>
+            {{ form.salon_photos }}
+            <div class="small">Upload multiple photos for your salon.</div>
+            {% if form.salon_photos.errors %}<div class="small" style="color:#b2384f;">{{ form.salon_photos.errors|striptags }}</div>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      <div class="role-panel" data-role-panel="master">
+        <h3 style="font-size: 1.25rem; margin-bottom: 8px;">Master profile details</h3>
+        <div class="form-grid">
+          <div class="field-group full">
+            <label for="{{ form.salon.id_for_label }}">Salon</label>
+            {{ form.salon }}
+            {% if form.salon.errors %}<div class="small" style="color:#b2384f;">{{ form.salon.errors|striptags }}</div>{% endif %}
+          </div>
+          <div class="field-group">
+            <label for="{{ form.specialty.id_for_label }}">Specialty</label>
+            {{ form.specialty }}
+            {% if form.specialty.errors %}<div class="small" style="color:#b2384f;">{{ form.specialty.errors|striptags }}</div>{% endif %}
+          </div>
+          <div class="field-group full">
+            <label for="{{ form.bio.id_for_label }}">Bio</label>
+            {{ form.bio }}
+            {% if form.bio.errors %}<div class="small" style="color:#b2384f;">{{ form.bio.errors|striptags }}</div>{% endif %}
+          </div>
+          <div class="field-group full">
+            <label for="{{ form.portfolio_photos.id_for_label }}">Portfolio photos</label>
+            {{ form.portfolio_photos }}
+            <div class="small">Upload multiple portfolio photos.</div>
+            {% if form.portfolio_photos.errors %}<div class="small" style="color:#b2384f;">{{ form.portfolio_photos.errors|striptags }}</div>{% endif %}
+          </div>
+        </div>
+      </div>
+
+      {% if form.non_field_errors %}<div class="alert">{{ form.non_field_errors|striptags }}</div>{% endif %}
+      <div class="form-actions">
+        <button class="btn btn-primary" type="submit">Register</button>
+        <a class="btn btn-secondary" href="{% url 'login' %}">Login instead</a>
+      </div>
+    </form>
+  </div>
+</section>
+
+<script>
+  (function () {
+    const roleField = document.getElementById('{{ form.role.id_for_label }}');
+    const panels = document.querySelectorAll('[data-role-panel]');
+    function updatePanels() {
+      const active = roleField.value;
+      panels.forEach((panel) => {
+        panel.style.display = panel.getAttribute('data-role-panel') === active ? 'block' : 'none';
+      });
+    }
+    roleField.addEventListener('change', updatePanels);
+    updatePanels();
+  })();
+</script>
+{% endblock %}

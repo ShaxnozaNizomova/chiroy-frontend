@@ -471,10 +471,10 @@ function layout(content, route) {
       <div class="container nav">
         <a class="brand" href="/" data-nav>
           <svg class="brand-mark" viewBox="0 0 32 32" width="32" height="32" aria-hidden="true" focusable="false">
-            <path d="M24.1 5.2A12.1 12.1 0 1 0 24 26.8" fill="none" stroke="#8C4A58" stroke-width="1.8" stroke-linecap="round"/>
-            <path d="M21.3 9.5c-2 .2-3.5 1-4.1 2.2-.5 1-.2 1.8.8 2.2-.2.5-.6 1.2-1.1 1.8-.3.4-.2.7.3.8l1.2.2c.2 1.9 1.5 3.2 3.5 3.4" fill="none" stroke="#8C4A58" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="M8.2 10.1c-2.1-.1-3.5-1.2-4.1-3.1 2.2.1 3.7 1.1 4.1 3.1Zm.2 2.1c-2 .6-3.7.1-5-1.5 2-.7 3.7-.2 5 1.5Z" fill="none" stroke="#B57A87" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
-            <path d="m25.9 3.1.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8.8-2.1Z" fill="#B57A87"/>
+            <path d="M24.1 5.2A12.1 12.1 0 1 0 24 26.8" fill="none" stroke="#A66376" stroke-width="1.8" stroke-linecap="round"/>
+            <path d="M21.3 9.5c-2 .2-3.5 1-4.1 2.2-.5 1-.2 1.8.8 2.2-.2.5-.6 1.2-1.1 1.8-.3.4-.2.7.3.8l1.2.2c.2 1.9 1.5 3.2 3.5 3.4" fill="none" stroke="#A66376" stroke-width="1.35" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="M8.2 10.1c-2.1-.1-3.5-1.2-4.1-3.1 2.2.1 3.7 1.1 4.1 3.1Zm.2 2.1c-2 .6-3.7.1-5-1.5 2-.7 3.7-.2 5 1.5Z" fill="none" stroke="#C18D9B" stroke-width="1.15" stroke-linecap="round" stroke-linejoin="round"/>
+            <path d="m25.9 3.1.8 2.1 2.1.8-2.1.8-.8 2.1-.8-2.1-2.1-.8 2.1-.8.8-2.1Z" fill="#C18D9B"/>
           </svg>
           <span>Chiroy.uz</span>
         </a>
