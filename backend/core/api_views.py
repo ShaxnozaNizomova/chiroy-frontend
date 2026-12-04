@@ -201,6 +201,7 @@ class BootstrapView(View):
             "bookings": BookingSerializer(bookings, many=True).data,
             "photos": PhotoSerializer(Photo.objects.all(), many=True).data,
             "masterSchedules": master_schedules,
+            "csrfToken": get_token(request),
             "districts": list(
                 salons.exclude(district="")
                 .values_list("district", flat=True)

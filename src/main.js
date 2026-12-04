@@ -306,13 +306,16 @@ function apiErrorMessage(data, status, responseText = '') {
     : `The server could not complete this request (HTTP ${status}). Please try again or contact support if it continues.`;
 }
 
-async function ensureCsrf() {
+async function ensureCsrf(forceRefresh = false) {
+  if (!forceRefresh) {
+    state.csrfToken = state.csrfToken || getCookie('csrftoken');
+  }
   if (state.csrfToken) {
     return state.csrfToken;
   }
   let response;
   try {
-    response = await fetch(pathToUrl('/api/csrf/'), {
+    response = await fetch(pathToUrl('/api/bootstrap/'), {
       credentials: 'include',
       headers: { Accept: 'application/json' },
     });
@@ -332,7 +335,10 @@ async function ensureCsrf() {
   if (!response.ok) {
     throw new Error(apiErrorMessage(data, response.status, text));
   }
-  state.csrfToken = data?.csrfToken || getCookie('csrftoken');
+  state.csrfToken = data?.csrfToken || (forceRefresh ? '' : getCookie('csrftoken'));
+  if (data) {
+    state.bootstrap = data;
+  }
   if (!state.csrfToken) {
     throw new Error(tr('Could not initialize a CSRF token. Check the backend CORS and cookie settings.'));
   }
@@ -379,11 +385,20 @@ async function api(pathname, options = {}) {
   } catch {
     data = null;
   }
-  if (response.status === 403 && data?.code === 'csrf_failed' && !options.csrfRetry) {
+  if (data?.csrfToken) {
+    state.csrfToken = data.csrfToken;
+  }
+  const csrfFailure = data?.code === 'csrf_failed' || /csrf/i.test(text);
+  if (method === 'POST' && response.status === 403 && csrfFailure && !options.csrfRetry) {
     state.csrfToken = '';
-    const retryHeaders = new Headers(options.headers || {});
-    retryHeaders.delete('X-CSRFToken');
-    return api(pathname, { ...options, headers: retryHeaders, csrfRetry: true });
+    try {
+      const refreshedToken = await ensureCsrf(true);
+      const retryHeaders = new Headers(options.headers || {});
+      retryHeaders.set('X-CSRFToken', refreshedToken);
+      return api(pathname, { ...options, headers: retryHeaders, csrfRetry: true });
+    } catch (error) {
+      throw new Error(`${apiErrorMessage(data, response.status, text)} ${error.message}`);
+    }
   }
   if (!response.ok) {
     throw new Error(apiErrorMessage(data, response.status, text));

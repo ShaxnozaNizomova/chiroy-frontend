@@ -1,7 +1,7 @@
 import json
 from datetime import datetime, time, timedelta
 
-from django.test import Client, TestCase
+from django.test import Client, TestCase, override_settings
 from django.utils import timezone
 
 from .models import Master, Salon, Service, User
@@ -47,6 +47,26 @@ class BookingApiRequestTests(TestCase):
             "HTTP_X_CSRFTOKEN": response.json()["csrfToken"],
             "HTTP_ORIGIN": origin,
         }
+
+    def test_bootstrap_returns_csrf_token_for_cross_origin_frontend(self):
+        origin = "https://chiroy-frontend.vercel.app"
+        with override_settings(
+            CORS_ALLOWED_ORIGINS=[origin],
+            CSRF_TRUSTED_ORIGINS=[origin],
+        ):
+            response = self.client.get("/api/bootstrap/", HTTP_ORIGIN=origin)
+            self.assertEqual(response.status_code, 200)
+            self.assertTrue(response.json()["csrfToken"])
+            self.assertEqual(response.headers["Access-Control-Allow-Origin"], origin)
+            self.assertIn("csrftoken", response.cookies)
+
+            post_response = self.client.post(
+                "/api/auth/login/",
+                {"email": "client@example.com", "password": "wrong"},
+                HTTP_ORIGIN=origin,
+                HTTP_X_CSRFTOKEN=response.json()["csrfToken"],
+            )
+        self.assertNotEqual(post_response.status_code, 403, post_response.content)
 
     def booking_datetime(self, hour):
         day = timezone.localdate() + timedelta(days=2)

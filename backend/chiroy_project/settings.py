@@ -7,19 +7,31 @@ import dj_database_url
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 
-def _split_env_list(name, default=""):
-    value = os.environ.get(name, os.environ.get(f"CHIROY_{name}", default))
-    return [item.strip() for item in value.split(",") if item.strip()]
+def _env(name, default=""):
+    return os.environ.get(name, os.environ.get(f"CHIROY_{name}", default))
 
-SECRET_KEY = os.environ.get("SECRET_KEY", os.environ.get("CHIROY_SECRET_KEY", "django-insecure-chiroy-uz-demo-key"))
-DEBUG = os.environ.get("DEBUG", os.environ.get("DJANGO_DEBUG", "1")).lower() in {"1", "true", "yes", "on"}
+
+def _normalize_origin(value):
+    value = value.strip()
+    parsed = urlparse(value)
+    if parsed.scheme and parsed.netloc:
+        return f"{parsed.scheme.lower()}://{parsed.netloc.lower()}"
+    return value.rstrip("/")
+
+
+def _split_env_list(name, default=""):
+    value = _env(name, default)
+    return [_normalize_origin(item) for item in value.split(",") if item.strip()]
+
+SECRET_KEY = _env("SECRET_KEY", "django-insecure-chiroy-uz-demo-key")
+DEBUG = _env("DEBUG", "1").lower() in {"1", "true", "yes", "on"}
 if not DEBUG and SECRET_KEY.startswith("django-insecure-"):
     from django.core.exceptions import ImproperlyConfigured
 
     raise ImproperlyConfigured("Set a strong SECRET_KEY before running with DEBUG disabled.")
 ALLOWED_HOSTS = _split_env_list(
     "ALLOWED_HOSTS",
-    "localhost,127.0.0.1" if DEBUG else "",
+    "localhost,127.0.0.1" if DEBUG else "chiroy-uz.onrender.com",
 )
 
 INSTALLED_APPS = [
@@ -66,8 +78,9 @@ TEMPLATES = [
 WSGI_APPLICATION = "chiroy_project.wsgi.application"
 ASGI_APPLICATION = "chiroy_project.asgi.application"
 
-database_url = os.environ.get("DATABASE_URL")
-if database_url and os.environ.get("CHIROY_USE_SQLITE") != "1":
+database_url = _env("DATABASE_URL")
+use_sqlite = _env("USE_SQLITE", "0") == "1"
+if database_url and not use_sqlite:
     DATABASES = {
         "default": dj_database_url.config(
             default=database_url,
@@ -75,7 +88,7 @@ if database_url and os.environ.get("CHIROY_USE_SQLITE") != "1":
             conn_health_checks=True,
         )
     }
-elif os.environ.get("CHIROY_USE_SQLITE") == "1":
+elif use_sqlite:
     DATABASES = {
         "default": {
             "ENGINE": "django.db.backends.sqlite3",
@@ -122,9 +135,8 @@ STORAGES = {
 MEDIA_URL = "media/"
 MEDIA_ROOT = BASE_DIR / "media"
 
-FRONTEND_ORIGIN = os.environ.get(
-    "FRONTEND_ORIGIN",
-    os.environ.get("CHIROY_FRONTEND_ORIGIN", "http://localhost:5173" if DEBUG else ""),
+FRONTEND_ORIGIN = _normalize_origin(
+    _env("FRONTEND_ORIGIN", "http://localhost:5173" if DEBUG else "https://chiroy-frontend.vercel.app")
 )
 CORS_ALLOWED_ORIGINS = _split_env_list(
     "CORS_ALLOWED_ORIGINS",
@@ -133,24 +145,16 @@ CORS_ALLOWED_ORIGINS = _split_env_list(
         if DEBUG else FRONTEND_ORIGIN
     ),
 )
+CORS_ALLOWED_ORIGINS = list(dict.fromkeys(CORS_ALLOWED_ORIGINS + ([FRONTEND_ORIGIN] if FRONTEND_ORIGIN else [])))
 CORS_ALLOW_CREDENTIALS = True
-CSRF_TRUSTED_ORIGINS = _split_env_list("CSRF_TRUSTED_ORIGINS", ",".join(CORS_ALLOWED_ORIGINS))
-CSRF_COOKIE_SAMESITE = os.environ.get(
-    "CSRF_COOKIE_SAMESITE",
-    os.environ.get("CHIROY_CSRF_COOKIE_SAMESITE", "Lax" if DEBUG else "None"),
-)
-SESSION_COOKIE_SAMESITE = os.environ.get(
-    "SESSION_COOKIE_SAMESITE",
-    os.environ.get("CHIROY_SESSION_COOKIE_SAMESITE", "Lax" if DEBUG else "None"),
-)
-CSRF_COOKIE_SECURE = os.environ.get(
-    "CSRF_COOKIE_SECURE",
-    os.environ.get("CHIROY_CSRF_COOKIE_SECURE", "1" if not DEBUG else "0"),
-) == "1"
-SESSION_COOKIE_SECURE = os.environ.get(
-    "SESSION_COOKIE_SECURE",
-    os.environ.get("CHIROY_SESSION_COOKIE_SECURE", "1" if not DEBUG else "0"),
-) == "1"
+CSRF_TRUSTED_ORIGINS = list(dict.fromkeys(
+    _split_env_list("CSRF_TRUSTED_ORIGINS", ",".join(CORS_ALLOWED_ORIGINS))
+    + CORS_ALLOWED_ORIGINS
+))
+CSRF_COOKIE_SAMESITE = "None" if not DEBUG else _env("CSRF_COOKIE_SAMESITE", "Lax")
+SESSION_COOKIE_SAMESITE = "None" if not DEBUG else _env("SESSION_COOKIE_SAMESITE", "Lax")
+CSRF_COOKIE_SECURE = True if not DEBUG else _env("CSRF_COOKIE_SECURE", "0").lower() in {"1", "true", "yes", "on"}
+SESSION_COOKIE_SECURE = True if not DEBUG else _env("SESSION_COOKIE_SECURE", "0").lower() in {"1", "true", "yes", "on"}
 CSRF_COOKIE_HTTPONLY = False
 SESSION_COOKIE_HTTPONLY = True
 CSRF_FAILURE_VIEW = "core.api_views.csrf_failure"
@@ -177,4 +181,4 @@ REST_FRAMEWORK = {
 
 if not DEBUG:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-    SECURE_SSL_REDIRECT = os.environ.get("SECURE_SSL_REDIRECT", "0") == "1"
+    SECURE_SSL_REDIRECT = _env("SECURE_SSL_REDIRECT", "0") == "1"
