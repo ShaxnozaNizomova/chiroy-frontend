@@ -4,9 +4,10 @@ const API_BASE = (import.meta.env.VITE_API_BASE_URL || '').replace(/\/$/, '');
 const app = document.getElementById('app');
 const supportedLanguages = ['ru', 'uz', 'en'];
 const language = localStorage.getItem('chiroy-language');
+const authTokenKey = 'chiroy_auth_token';
 
 const state = {
-  csrfToken: '',
+  authToken: localStorage.getItem(authTokenKey) || '',
   bootstrap: null,
   dashboard: null,
   salonDetails: new Map(),
@@ -71,8 +72,6 @@ const translations = {
     'Choose date': 'Выберите дату', 'Save new time': 'Сохранить время', 'Booking request sent': 'Запрос на запись отправлен',
     'The booking service is temporarily unavailable. Please try again shortly.': 'Сервис записи временно недоступен. Попробуйте позже.',
     'Could not reach the booking service. Check that the backend is running, VITE_API_BASE_URL is correct, and CORS_ALLOWED_ORIGINS includes this frontend origin.': 'Не удалось подключиться к сервису записи. Проверьте, что backend запущен, VITE_API_BASE_URL указан верно, а CORS_ALLOWED_ORIGINS содержит адрес сайта.',
-    'CSRF verification failed. Refresh the page and check the frontend origin configuration.': 'Ошибка проверки CSRF. Обновите страницу и проверьте настройки адреса frontend.',
-    'Could not initialize a CSRF token. Check the backend CORS and cookie settings.': 'Не удалось получить CSRF-токен. Проверьте CORS и настройки cookies на backend.',
     'Registration failed.': 'Не удалось зарегистрироваться.',
     'Registration could not be completed.': 'Не удалось завершить регистрацию.',
     'Passwords do not match.': 'Пароли не совпадают.',
@@ -169,8 +168,6 @@ const translations = {
     'Choose date': 'Sanani tanlang', 'Save new time': 'Yangi vaqtni saqlash', 'Booking request sent': 'Booking so‘rovi yuborildi',
     'The booking service is temporarily unavailable. Please try again shortly.': 'Booking xizmati vaqtincha ishlamayapti. Birozdan so‘ng urinib ko‘ring.',
     'Could not reach the booking service. Check that the backend is running, VITE_API_BASE_URL is correct, and CORS_ALLOWED_ORIGINS includes this frontend origin.': 'Booking xizmatiga ulanib bo‘lmadi. Backend ishlayotganini, VITE_API_BASE_URL to‘g‘riligini va CORS_ALLOWED_ORIGINS sayt manzilini o‘z ichiga olganini tekshiring.',
-    'CSRF verification failed. Refresh the page and check the frontend origin configuration.': 'CSRF tekshiruvi bajarilmadi. Sahifani yangilang va frontend manzili sozlamalarini tekshiring.',
-    'Could not initialize a CSRF token. Check the backend CORS and cookie settings.': 'CSRF tokenini olib bo‘lmadi. Backenddagi CORS va cookie sozlamalarini tekshiring.',
     'Registration failed.': 'Ro‘yxatdan o‘tib bo‘lmadi.',
     'Registration could not be completed.': 'Ro‘yxatdan o‘tishni yakunlab bo‘lmadi.',
     'Passwords do not match.': 'Parollar mos kelmadi.',
@@ -278,11 +275,6 @@ function pathToUrl(pathname) {
   return `${API_BASE}${pathname}`;
 }
 
-function getCookie(name) {
-  const match = document.cookie.split('; ').find((part) => part.startsWith(`${name}=`));
-  return match ? decodeURIComponent(match.split('=').slice(1).join('=')) : '';
-}
-
 function apiErrorMessage(data, status, responseText = '') {
   const detail = data?.detail || data?.message;
   const fieldErrors = Object.entries(data?.errors || {}).flatMap(([field, messages]) => {
@@ -297,61 +289,22 @@ function apiErrorMessage(data, status, responseText = '') {
   if (detail || fieldErrors.length) {
     return [detail ? tr(String(detail)) : '', ...fieldErrors].filter(Boolean).join(' ');
   }
-  if (status === 403 && /csrf/i.test(responseText)) {
-    return tr('CSRF verification failed. Refresh the page and check the frontend origin configuration.');
-  }
   const serverMessage = responseText.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 240);
   return serverMessage
     ? `The server returned an unexpected response (HTTP ${status}): ${serverMessage}`
     : `The server could not complete this request (HTTP ${status}). Please try again or contact support if it continues.`;
 }
 
-async function ensureCsrf(forceRefresh = false) {
-  if (!forceRefresh) {
-    state.csrfToken = state.csrfToken || getCookie('csrftoken');
-  }
-  if (state.csrfToken) {
-    return state.csrfToken;
-  }
-  let response;
-  try {
-    response = await fetch(pathToUrl('/api/bootstrap/'), {
-      credentials: 'include',
-      headers: { Accept: 'application/json' },
-    });
-  } catch (error) {
-    if (error instanceof TypeError) {
-      throw new Error(tr('Could not reach the booking service. Check that the backend is running, VITE_API_BASE_URL is correct, and CORS_ALLOWED_ORIGINS includes this frontend origin.'));
-    }
-    throw error;
-  }
-  const text = await response.text();
-  let data = null;
-  try {
-    data = text ? JSON.parse(text) : null;
-  } catch {
-    data = null;
-  }
-  if (!response.ok) {
-    throw new Error(apiErrorMessage(data, response.status, text));
-  }
-  state.csrfToken = data?.csrfToken || (forceRefresh ? '' : getCookie('csrftoken'));
-  if (data) {
-    state.bootstrap = data;
-  }
-  if (!state.csrfToken) {
-    throw new Error(tr('Could not initialize a CSRF token. Check the backend CORS and cookie settings.'));
-  }
-  return state.csrfToken;
-}
-
 async function api(pathname, options = {}) {
   const method = (options.method || 'GET').toUpperCase();
   const headers = new Headers(options.headers || {});
   headers.set('Accept', 'application/json');
+  if (state.authToken) {
+    headers.set('Authorization', `Token ${state.authToken}`);
+  }
   const init = {
     method,
-    credentials: 'include',
+    credentials: 'omit',
     headers,
   };
 
@@ -360,13 +313,6 @@ async function api(pathname, options = {}) {
   } else if (options.body !== undefined) {
     headers.set('Content-Type', 'application/json');
     init.body = JSON.stringify(options.body);
-  }
-
-  if (method !== 'GET' && method !== 'HEAD') {
-    const token = await ensureCsrf();
-    if (token) {
-      headers.set('X-CSRFToken', token);
-    }
   }
 
   let response;
@@ -385,20 +331,10 @@ async function api(pathname, options = {}) {
   } catch {
     data = null;
   }
-  if (data?.csrfToken) {
-    state.csrfToken = data.csrfToken;
-  }
-  const csrfFailure = data?.code === 'csrf_failed' || /csrf/i.test(text);
-  if (method === 'POST' && response.status === 403 && csrfFailure && !options.csrfRetry) {
-    state.csrfToken = '';
-    try {
-      const refreshedToken = await ensureCsrf(true);
-      const retryHeaders = new Headers(options.headers || {});
-      retryHeaders.set('X-CSRFToken', refreshedToken);
-      return api(pathname, { ...options, headers: retryHeaders, csrfRetry: true });
-    } catch (error) {
-      throw new Error(`${apiErrorMessage(data, response.status, text)} ${error.message}`);
-    }
+  if (response.status === 401 && state.authToken) {
+    state.authToken = '';
+    localStorage.removeItem(authTokenKey);
+    invalidatePrivateData();
   }
   if (!response.ok) {
     throw new Error(apiErrorMessage(data, response.status, text));
@@ -1376,12 +1312,18 @@ async function submitForm(kind, form) {
   }
   if (kind === 'login') {
     const response = await api('/api/auth/login/', { method: 'POST', body: formData });
-    state.csrfToken = '';
+    if (response.token) {
+      state.authToken = response.token;
+      localStorage.setItem(authTokenKey, response.token);
+    }
     return response;
   }
   if (kind === 'register') {
     const response = await api('/api/auth/register/', { method: 'POST', body: formData });
-    state.csrfToken = '';
+    if (response.token) {
+      state.authToken = response.token;
+      localStorage.setItem(authTokenKey, response.token);
+    }
     return response;
   }
   return null;
@@ -1617,6 +1559,8 @@ document.addEventListener('click', async (event) => {
   event.preventDefault();
   try {
     const response = await api('/api/auth/logout/', { method: 'POST', body: new FormData() });
+    state.authToken = '';
+    localStorage.removeItem(authTokenKey);
     invalidatePrivateData();
     showMessage(response.detail || 'You have been signed out.', 'info');
     navigate('/');

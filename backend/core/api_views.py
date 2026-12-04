@@ -1,16 +1,16 @@
 import json
 from datetime import datetime, time, timedelta
 
-from django.contrib.auth import authenticate, login, logout
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 from django.http import JsonResponse
 from django.middleware.csrf import get_token
 from django.shortcuts import get_object_or_404
 from django.views import View
-from django.views.decorators.csrf import ensure_csrf_cookie
+from django.views.decorators.csrf import csrf_exempt
 from django.utils import timezone
 from django.utils.decorators import method_decorator
+from rest_framework.authtoken.models import Token
 
 from .forms import BookingForm, LoginForm, RegisterForm, ReviewForm
 from .models import Booking, Master, Photo, Review, Salon, Service, User
@@ -166,12 +166,13 @@ def _master_schedule_payload(master):
     }
 
 
-@method_decorator(ensure_csrf_cookie, name="dispatch")
+@method_decorator(csrf_exempt, name="dispatch")
 class CsrfView(View):
     def get(self, request):
         return JsonResponse({"csrfToken": get_token(request)})
 
 
+@method_decorator(csrf_exempt, name="dispatch")
 class BootstrapView(View):
     def get(self, request):
         user = request.user
@@ -201,7 +202,6 @@ class BootstrapView(View):
             "bookings": BookingSerializer(bookings, many=True).data,
             "photos": PhotoSerializer(Photo.objects.all(), many=True).data,
             "masterSchedules": master_schedules,
-            "csrfToken": get_token(request),
             "districts": list(
                 salons.exclude(district="")
                 .values_list("district", flat=True)
@@ -212,6 +212,7 @@ class BootstrapView(View):
         return JsonResponse(payload)
 
 
+@method_decorator(csrf_exempt, name="dispatch")
 class DashboardView(View):
     def get(self, request):
         if not request.user.is_authenticated:
@@ -279,6 +280,7 @@ class DashboardView(View):
         return JsonResponse(payload)
 
 
+@method_decorator(csrf_exempt, name="dispatch")
 class LoginAPIView(View):
     def post(self, request):
         data, error = _request_data(request)
@@ -287,10 +289,15 @@ class LoginAPIView(View):
         form = LoginForm(data, request=request)
         if not form.is_valid():
             return _json_error("Invalid login details.", errors=_form_errors(form))
-        login(request, form.user)
-        return JsonResponse({"detail": "You are now signed in.", "user": _user_payload(request.user)})
+        token, _ = Token.objects.get_or_create(user=form.user)
+        return JsonResponse({
+            "detail": "You are now signed in.",
+            "user": _user_payload(form.user),
+            "token": token.key,
+        })
 
 
+@method_decorator(csrf_exempt, name="dispatch")
 class RegisterAPIView(View):
     def post(self, request):
         data, error = _request_data(request)
@@ -300,7 +307,6 @@ class RegisterAPIView(View):
         if not form.is_valid():
             return _json_error("Registration failed.", errors=_form_errors(form))
 
-        raw_password = form.cleaned_data["password1"]
         try:
             user = form.save()
         except ValidationError as validation_error:
@@ -308,10 +314,12 @@ class RegisterAPIView(View):
             if errors is None:
                 errors = {"non_field_errors": validation_error.messages}
             return _json_error("Registration could not be completed.", errors=errors)
-        authenticated = authenticate(request, username=user.email, password=raw_password)
-        login(request, authenticated or user)
-
-        payload = {"detail": "Welcome to Chiroy.uz", "user": _user_payload(request.user)}
+        token, _ = Token.objects.get_or_create(user=user)
+        payload = {
+            "detail": "Welcome to Chiroy.uz",
+            "user": _user_payload(user),
+            "token": token.key,
+        }
         if hasattr(form, "created_salon"):
             payload["createdSalon"] = SalonSerializer(form.created_salon).data
         if hasattr(form, "created_master"):
@@ -319,12 +327,15 @@ class RegisterAPIView(View):
         return JsonResponse(payload)
 
 
+@method_decorator(csrf_exempt, name="dispatch")
 class LogoutAPIView(View):
     def post(self, request):
-        logout(request)
+        if request.user.is_authenticated:
+            Token.objects.filter(user=request.user).delete()
         return JsonResponse({"detail": "You have been signed out."})
 
 
+@method_decorator(csrf_exempt, name="dispatch")
 class BookingCreateAPIView(View):
     def post(self, request):
         data, error = _request_data(request)
@@ -357,6 +368,7 @@ class BookingCreateAPIView(View):
         return JsonResponse({"detail": "Your appointment has been booked.", "booking": BookingSerializer(booking).data})
 
 
+@method_decorator(csrf_exempt, name="dispatch")
 class BookingActionAPIView(View):
     def post(self, request, pk):
         data, error = _request_data(request)
@@ -410,6 +422,7 @@ class BookingActionAPIView(View):
         return JsonResponse({"detail": message, "booking": BookingSerializer(booking).data})
 
 
+@method_decorator(csrf_exempt, name="dispatch")
 class MasterAvailabilityAPIView(View):
     def get(self, request, pk):
         master = get_object_or_404(Master.objects.select_related("salon"), pk=pk)
@@ -446,6 +459,7 @@ class MasterAvailabilityAPIView(View):
         })
 
 
+@method_decorator(csrf_exempt, name="dispatch")
 class ReviewCreateAPIView(View):
     def post(self, request):
         data, error = _request_data(request)
@@ -475,6 +489,7 @@ class ReviewCreateAPIView(View):
         return JsonResponse({"detail": "Thank you for your review.", "review": ReviewSerializer(review).data})
 
 
+@method_decorator(csrf_exempt, name="dispatch")
 class SalonDetailAPIView(View):
     def get(self, request, pk):
         salon = get_object_or_404(Salon.visible_to(request.user).prefetch_related("services", "masters__user", "owner"), pk=pk)
@@ -497,6 +512,7 @@ class SalonDetailAPIView(View):
         })
 
 
+@method_decorator(csrf_exempt, name="dispatch")
 class MasterDetailAPIView(View):
     def get(self, request, pk):
         master = get_object_or_404(Master.visible_to(request.user).select_related("user", "salon"), pk=pk)

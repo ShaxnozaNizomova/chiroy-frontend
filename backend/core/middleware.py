@@ -1,5 +1,7 @@
 from django.conf import settings
-from django.http import HttpResponse
+from django.http import HttpResponse, JsonResponse
+from rest_framework.authentication import TokenAuthentication
+from rest_framework.exceptions import AuthenticationFailed
 
 
 class CorsMiddleware:
@@ -21,7 +23,7 @@ class CorsMiddleware:
         response["Access-Control-Allow-Origin"] = origin
         response["Access-Control-Allow-Credentials"] = "true"
         response["Access-Control-Allow-Methods"] = "GET, POST, PUT, PATCH, DELETE, OPTIONS"
-        response["Access-Control-Allow-Headers"] = "Content-Type, X-CSRFToken, X-Requested-With, Authorization"
+        response["Access-Control-Allow-Headers"] = "Content-Type, X-Requested-With, Authorization"
         response.setdefault("Vary", "Origin")
         return response
 
@@ -35,3 +37,22 @@ class CorsMiddleware:
         if self._origin_allowed(origin):
             return self._set_headers(response, origin)
         return response
+
+
+class ApiTokenAuthenticationMiddleware:
+    def __init__(self, get_response):
+        self.get_response = get_response
+        self.authentication = TokenAuthentication()
+
+    def __call__(self, request):
+        if request.path.startswith("/api/") and request.headers.get("Authorization"):
+            try:
+                authenticated = self.authentication.authenticate(request)
+            except AuthenticationFailed as error:
+                response = JsonResponse({"detail": str(error)}, status=401)
+                response["WWW-Authenticate"] = self.authentication.authenticate_header(request)
+                return response
+            if authenticated:
+                request.user, request.auth = authenticated
+
+        return self.get_response(request)

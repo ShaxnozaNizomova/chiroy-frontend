@@ -3,11 +3,12 @@ from datetime import datetime, time, timedelta
 
 from django.test import Client, TestCase, override_settings
 from django.utils import timezone
+from rest_framework.authtoken.models import Token
 
 from .models import Master, Salon, Service, User
 
 
-class BookingApiRequestTests(TestCase):
+class BookingApiTokenAuthenticationTests(TestCase):
     def setUp(self):
         self.client = Client(enforce_csrf_checks=True)
         self.owner = self.create_user("owner@example.com", User.Roles.SALON_OWNER)
@@ -38,35 +39,42 @@ class BookingApiRequestTests(TestCase):
         user.save()
         return user
 
-    def csrf_headers(self):
-        origin = "http://127.0.0.1:5173"
-        response = self.client.get("/api/csrf/", HTTP_ORIGIN=origin)
-        self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.headers["Access-Control-Allow-Origin"], origin)
-        return {
-            "HTTP_X_CSRFTOKEN": response.json()["csrfToken"],
-            "HTTP_ORIGIN": origin,
-        }
+    def token_headers(self, user=None):
+        token, _ = Token.objects.get_or_create(user=user or self.client_user)
+        return {"HTTP_AUTHORIZATION": f"Token {token.key}"}
 
-    def test_bootstrap_returns_csrf_token_for_cross_origin_frontend(self):
+    def test_bootstrap_recognizes_cross_origin_token_authentication(self):
         origin = "https://chiroy-frontend.vercel.app"
         with override_settings(
             CORS_ALLOWED_ORIGINS=[origin],
             CSRF_TRUSTED_ORIGINS=[origin],
         ):
-            response = self.client.get("/api/bootstrap/", HTTP_ORIGIN=origin)
-            self.assertEqual(response.status_code, 200)
-            self.assertTrue(response.json()["csrfToken"])
-            self.assertEqual(response.headers["Access-Control-Allow-Origin"], origin)
-            self.assertIn("csrftoken", response.cookies)
-
-            post_response = self.client.post(
-                "/api/auth/login/",
-                {"email": "client@example.com", "password": "wrong"},
+            response = self.client.get(
+                "/api/bootstrap/",
                 HTTP_ORIGIN=origin,
-                HTTP_X_CSRFTOKEN=response.json()["csrfToken"],
+                **self.token_headers(),
             )
-        self.assertNotEqual(post_response.status_code, 403, post_response.content)
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(response.json()["user"]["id"], self.client_user.id)
+            self.assertTrue(response.json()["user"]["is_authenticated"])
+            self.assertNotIn("csrfToken", response.json())
+            self.assertEqual(response.headers["Access-Control-Allow-Origin"], origin)
+
+            dashboard = self.client.get(
+                "/api/dashboard/",
+                HTTP_ORIGIN=origin,
+                **self.token_headers(),
+            )
+            self.assertEqual(dashboard.status_code, 200)
+            self.assertEqual(dashboard.json()["user"]["id"], self.client_user.id)
+
+    def test_invalid_token_is_rejected(self):
+        response = self.client.get(
+            "/api/bootstrap/",
+            HTTP_AUTHORIZATION="Token invalid",
+        )
+        self.assertEqual(response.status_code, 401)
+        self.assertIn("WWW-Authenticate", response)
 
     def booking_datetime(self, hour):
         day = timezone.localdate() + timedelta(days=2)
@@ -80,7 +88,7 @@ class BookingApiRequestTests(TestCase):
 
     def test_registration_accepts_form_data_and_checks_password_confirmation(self):
         response = self.client.post(
-            "/api/auth/register/",
+            "/api/register/",
             {
                 "role": User.Roles.CLIENT,
                 "name": "New Client",
@@ -88,13 +96,14 @@ class BookingApiRequestTests(TestCase):
                 "password1": "Test-password-123",
                 "password2": "Test-password-123",
             },
-            **self.csrf_headers(),
         )
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["user"]["is_authenticated"])
+        self.assertTrue(response.json()["token"])
+        self.assertTrue(Token.objects.filter(user__email="new-client@example.com").exists())
 
         mismatch_response = self.client.post(
-            "/api/auth/register/",
+            "/api/register/",
             json.dumps({
                 "role": User.Roles.CLIENT,
                 "name": "Another Client",
@@ -103,33 +112,29 @@ class BookingApiRequestTests(TestCase):
                 "password2": "different-password",
             }),
             content_type="application/json",
-            **self.csrf_headers(),
         )
         self.assertEqual(mismatch_response.status_code, 400)
         self.assertIn("password2", mismatch_response.json()["errors"])
 
     def test_login_accepts_form_data_and_json(self):
         response = self.client.post(
-            "/api/auth/login/",
+            "/api/login/",
             {"email": self.client_user.email, "password": "Test-password-123"},
-            **self.csrf_headers(),
         )
         self.assertEqual(response.status_code, 200)
         self.assertTrue(response.json()["user"]["is_authenticated"])
+        self.assertTrue(response.json()["token"])
 
-        self.client.logout()
         json_response = self.client.post(
             "/api/auth/login/",
-            json.dumps({"email": self.client_user.email, "password": "Test-password-123"}),
+            json.dumps({"email": self.client_user.email, "password": "Test-password-123"            }),
             content_type="application/json",
-            **self.csrf_headers(),
         )
         self.assertEqual(json_response.status_code, 200)
         self.assertTrue(json_response.json()["user"]["is_authenticated"])
+        self.assertEqual(json_response.json()["token"], response.json()["token"])
 
     def test_booking_accepts_form_data_and_json(self):
-        self.client.force_login(self.client_user, backend="core.backends.EmailBackend")
-        csrf = self.csrf_headers()
         form_response = self.client.post(
             "/api/bookings/",
             {
@@ -137,7 +142,7 @@ class BookingApiRequestTests(TestCase):
                 "service": str(self.service.id),
                 "booking_time": self.booking_datetime(10),
             },
-            **csrf,
+            **self.token_headers(),
         )
         self.assertEqual(form_response.status_code, 200, form_response.content)
 
@@ -149,13 +154,12 @@ class BookingApiRequestTests(TestCase):
                 "booking_time": self.booking_datetime(11),
             }),
             content_type="application/json",
-            **csrf,
+            **self.token_headers(),
         )
         self.assertEqual(json_response.status_code, 200, json_response.content)
         self.assertEqual(json_response.json()["booking"]["status"], "pending")
 
     def test_master_booking_attempt_returns_actionable_json_error(self):
-        self.client.force_login(self.master_user, backend="core.backends.EmailBackend")
         response = self.client.post(
             "/api/bookings/",
             {
@@ -163,15 +167,24 @@ class BookingApiRequestTests(TestCase):
                 "service": str(self.service.id),
                 "booking_time": self.booking_datetime(10),
             },
-            **self.csrf_headers(),
+            **self.token_headers(self.master_user),
         )
         self.assertEqual(response.status_code, 403)
         self.assertEqual(response.json()["detail"], "Only clients can create bookings.")
 
-    def test_csrf_rejections_use_json_errors(self):
+    def test_login_and_api_mutations_do_not_require_csrf_cookie(self):
         response = self.client.post(
             "/api/auth/login/",
             {"email": "client@example.com", "password": "wrong"},
         )
-        self.assertEqual(response.status_code, 403)
-        self.assertEqual(response.json()["code"], "csrf_failed")
+        self.assertEqual(response.status_code, 400)
+        self.assertNotEqual(response.json().get("code"), "csrf_failed")
+
+    def test_logout_deletes_token(self):
+        token, _ = Token.objects.get_or_create(user=self.client_user)
+        response = self.client.post(
+            "/api/logout/",
+            HTTP_AUTHORIZATION=f"Token {token.key}",
+        )
+        self.assertEqual(response.status_code, 200)
+        self.assertFalse(Token.objects.filter(user=self.client_user).exists())
